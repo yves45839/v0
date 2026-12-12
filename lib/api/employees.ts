@@ -463,13 +463,6 @@ export type EmployeeScheduleApiResponse = {
 }
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_EMPLOYEE_API_BASE_URL ?? "http://localhost:8000"
-const API_USERNAME = process.env.NEXT_PUBLIC_EMPLOYEE_API_USERNAME ?? ""
-const API_PASSWORD = process.env.NEXT_PUBLIC_EMPLOYEE_API_PASSWORD ?? ""
-const TOKEN_CACHE_TTL_MS = 60_000
-
-let cachedEmployeeTokens: AuthTokens | null = null
-let cachedEmployeeTokensAt = 0
-let employeeTokenRequestInFlight: Promise<AuthTokens> | null = null
 
 function parseListPayload<T>(payload: unknown): T[] {
   if (Array.isArray(payload)) return payload as T[]
@@ -716,57 +709,17 @@ async function readCardFromAcsEventsFallback(
 }
 
 export async function fetchEmployeeApiToken(): Promise<AuthTokens> {
-  const now = Date.now()
-  if (cachedEmployeeTokens && now - cachedEmployeeTokensAt < TOKEN_CACHE_TTL_MS) {
-    return cachedEmployeeTokens
+  const session = getSessionTokens()
+  if (!session) {
+    redirectToLogin()
+    throw new Error("Authentication required.")
   }
-
-  const sessionTokens = getSessionTokens()
-  if (sessionTokens) {
-    const access = (await getAccessToken()) ?? sessionTokens.access
-    const tokens: AuthTokens = {
-      access,
-      refresh: sessionTokens.refresh,
-    }
-    cachedEmployeeTokens = tokens
-    cachedEmployeeTokensAt = Date.now()
-    return tokens
+  const access = await getAccessToken()
+  if (!access) {
+    redirectToLogin()
+    throw new Error("Authentication required.")
   }
-
-  if (employeeTokenRequestInFlight) {
-    return employeeTokenRequestInFlight
-  }
-
-  employeeTokenRequestInFlight = (async () => {
-    if (!API_USERNAME || !API_PASSWORD) {
-      throw new Error("No authenticated user session found and fallback API credentials are not configured.")
-    }
-    const response = await fetch(`${API_BASE_URL}/api/auth/token/`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        username: API_USERNAME,
-        password: API_PASSWORD,
-      }),
-    })
-
-    if (!response.ok) {
-      throw new Error(`Token API error (${response.status})`)
-    }
-
-    const tokens = (await response.json()) as AuthTokens
-    cachedEmployeeTokens = tokens
-    cachedEmployeeTokensAt = Date.now()
-    return tokens
-  })()
-
-  try {
-    return await employeeTokenRequestInFlight
-  } finally {
-    employeeTokenRequestInFlight = null
-  }
+  return { access, refresh: getSessionTokens()?.refresh ?? session.refresh }
 }
 
 async function employeeApiRequest<T>(path: string, init?: RequestInit): Promise<T> {
