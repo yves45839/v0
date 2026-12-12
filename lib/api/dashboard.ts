@@ -20,7 +20,7 @@ import {
 } from "@/lib/api/employees"
 import { fetchAttendanceReport, type AttendanceReportResponse } from "@/lib/api/reports"
 
-const DASHBOARD_TENANT = _requireTenantCode(process.env.NEXT_PUBLIC_HIK_EVENTS_TENANT, "NEXT_PUBLIC_HIK_EVENTS_TENANT")
+const DASHBOARD_TENANT = process.env.NEXT_PUBLIC_HIK_EVENTS_TENANT?.trim() ?? ""
 
 export type DashboardSystemStatus = "connected" | "disconnected" | "syncing"
 
