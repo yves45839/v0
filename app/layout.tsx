@@ -1,5 +1,4 @@
 import type { Metadata } from 'next'
-import { Inter, Inter_Tight, JetBrains_Mono } from 'next/font/google'
 import { Analytics } from '@vercel/analytics/next'
 import { ThemeProvider } from '@/components/theme-provider'
 import { AuthGuard } from '@/components/auth/auth-guard'
@@ -7,22 +6,6 @@ import { Toaster } from '@/components/ui/sonner'
 import { LanguageProvider } from '@/lib/i18n/context'
 import { DEFAULT_LOCALE, LOCALE_TAGS } from '@/lib/i18n/config'
 import './globals.css'
-
-const inter = Inter({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-inter",
-})
-const interTight = Inter_Tight({
-  subsets: ["latin"],
-  weight: ["500", "600", "700"],
-  variable: "--font-inter-tight",
-})
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ["latin"],
-  weight: ["400", "500"],
-  variable: "--font-jetbrains-mono",
-})
 
 export const metadata: Metadata = {
   title: 'LR Time - Supervision Presence et Controle d\'acces',
@@ -60,7 +43,7 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <body
-        className={`${inter.variable} ${interTight.variable} ${jetbrainsMono.variable} overflow-x-hidden font-sans antialiased bg-background text-foreground`}
+        className="overflow-x-hidden font-sans antialiased bg-background text-foreground"
         suppressHydrationWarning
       >
         <ThemeProvider attribute="class" defaultTheme="dark" enableSystem disableTransitionOnChange>

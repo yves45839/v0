@@ -8,6 +8,10 @@
    Bleu profond pour la confiance, accents orange pour l'énergie
    ═══════════════════════════════════════════════════════════════ */
 :root {
+  /* Offline-safe font stacks: no build-time Google Fonts requests. */
+  --font-inter: "Inter", system-ui, "Segoe UI", sans-serif;
+  --font-inter-tight: "Inter Tight", "Inter", system-ui, "Segoe UI", sans-serif;
+  --font-jetbrains-mono: "JetBrains Mono", ui-monospace, "Consolas", monospace;
   /* Couches de fond — neutres légèrement chauds */
   --bg-app:        oklch(0.985 0.003 90);   /* toile principale */
   --bg-sidebar:    oklch(1 0 0);            /* sidebar pure white */
