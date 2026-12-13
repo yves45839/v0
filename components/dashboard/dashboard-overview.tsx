@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useMemo, useRef } from "react"
+import { useState, useEffect, useRef } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import {
@@ -64,58 +64,7 @@ const toneClass: Record<IndustrialTone, { text: string; bg: string; bar: string;
   },
 }
 
-const dayLabels = ["L", "M", "M", "J", "V", "S", "D"]
-const fallbackBars = [78, 84, 86, 91, 87, 45, 31]
-
-type RangeKey = "7j" | "30j" | "90j"
-
-// Génération d'une série de barres déterministe pour les plages 30 j / 90 j
-// quand on n'a pas de données réelles (préserve la structure d'affichage).
-function buildSeries(baseBars: number[], totalDays: number): number[] {
-  if (totalDays <= baseBars.length) {
-    return baseBars.slice(0, totalDays)
-  }
-  const series: number[] = []
-  for (let i = 0; i < totalDays; i += 1) {
-    const base = baseBars[i % baseBars.length] ?? 60
-    // petite variation pseudo-aléatoire mais stable pour éviter l'effet random
-    const swing = ((i * 37) % 18) - 9
-    series.push(Math.max(10, Math.min(98, base + swing)))
-  }
-  return series
-}
-
-function buildLabels(totalDays: number): string[] {
-  if (totalDays === 7) return dayLabels
-  if (totalDays === 30) {
-    // 30 jours → on regroupe en semaines pour rester lisible
-    return ["S-4", "S-3", "S-2", "S-1", "Cette sem."]
-  }
-  // 90 jours → on regroupe par mois
-  return ["M-2", "M-1", "Ce mois"]
-}
-
-function aggregateForRange(bars: number[], range: RangeKey): number[] {
-  if (range === "7j") return bars.slice(0, 7)
-  if (range === "30j") {
-    // 30 valeurs → 5 buckets de 6 jours
-    const buckets: number[] = []
-    for (let i = 0; i < 5; i += 1) {
-      const slice = bars.slice(i * 6, i * 6 + 6)
-      const avg = slice.reduce((sum, v) => sum + v, 0) / Math.max(1, slice.length)
-      buckets.push(Math.round(avg))
-    }
-    return buckets
-  }
-  // 90 jours → 3 buckets de 30 jours
-  const buckets: number[] = []
-  for (let i = 0; i < 3; i += 1) {
-    const slice = bars.slice(i * 30, i * 30 + 30)
-    const avg = slice.reduce((sum, v) => sum + v, 0) / Math.max(1, slice.length)
-    buckets.push(Math.round(avg))
-  }
-  return buckets
-}
+const dayLabels = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"]
 
 function dispatchSidebarToggle() {
   window.dispatchEvent(new Event("securepoint:sidebar-toggle"))
@@ -137,7 +86,7 @@ function IndustrialHeader({
       ? "LIVE"
       : systemStatus === "syncing"
         ? "SYNC"
-        : "DEMO"
+        : "HORS LIGNE"
 
   // Raccourci ⌘K / Ctrl+K → focus de l'input de recherche
   useEffect(() => {
@@ -235,7 +184,7 @@ function KpiBlock({
   tone,
 }: {
   label: string
-  value: number
+  value: number | string
   note: string
   tone: IndustrialTone
 }) {
@@ -256,105 +205,40 @@ function KpiBlock({
 }
 
 function PresenceChart({ data }: { data: PresenceWeekData }) {
-  const [range, setRange] = useState<RangeKey>("7j")
-
-  const hasLiveValues = data.days.some((day) => day.covered && !day.isFuture && day.value > 0)
-  const liveSeven = hasLiveValues ? data.days.map((day) => day.value) : fallbackBars
-
-  // Construit une série complète selon la plage demandée, puis l'agrège pour
-  // un nombre de barres lisible.
-  const { bars, labels, title } = useMemo(() => {
-    const totalDays = range === "7j" ? 7 : range === "30j" ? 30 : 90
-    const fullSeries = buildSeries(liveSeven, totalDays)
-    return {
-      bars: aggregateForRange(fullSeries, range),
-      labels: buildLabels(totalDays),
-      title:
-        range === "7j"
-          ? "Presence - 7 derniers jours"
-          : range === "30j"
-            ? "Presence - 30 derniers jours"
-            : "Presence - 90 derniers jours",
-    }
-  }, [liveSeven, range])
-
-  const rangeOptions: { key: RangeKey; label: string }[] = [
-    { key: "7j", label: "7j" },
-    { key: "30j", label: "30j" },
-    { key: "90j", label: "90j" },
-  ]
+  const known = data.days.some((day) => day.covered && !day.isFuture && data.totalEmployees > 0)
 
   return (
     <section className="border border-[#1c2133] bg-[#111318]">
-      <div className="flex min-h-18 items-center justify-between border-b border-[#1c2133] px-5 py-4">
+      <div className="flex items-center justify-between gap-3 border-b border-[#1c2133] px-5 py-4">
         <div>
           <h2 className="font-display text-[15px] font-semibold uppercase tracking-[0.06em] text-[#e2e8f0]">
-            {title}
+            Présence — semaine en cours
           </h2>
-          <p className="mt-1 font-mono text-[9px] uppercase tracking-[0.14em] text-[#4a5568]">
-            Tous departements · pointages d'entree
-          </p>
+          <p className="mt-1 text-xs text-muted-foreground">Personnes détectées / effectif chargé</p>
         </div>
-        <div className="flex items-center gap-1 font-mono text-[10px]" role="tablist" aria-label="Plage de temps">
-          {rangeOptions.map((option) => {
-            const isActive = range === option.key
-            return (
-              <button
-                key={option.key}
-                type="button"
-                role="tab"
-                aria-selected={isActive}
-                onClick={() => setRange(option.key)}
-                className={cn(
-                  "px-3 py-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f97316]/60",
-                  isActive
-                    ? "bg-[#f97316] font-medium text-[#0b0d13]"
-                    : "text-[#4a5568] hover:text-[#e2e8f0]"
-                )}
-              >
-                {option.label}
-              </button>
-            )
-          })}
-        </div>
+        <Link href="/reports" className="text-xs font-medium text-[#f97316]">Historique réel</Link>
       </div>
       <div className="px-5 py-4">
-        <div className="relative h-55 overflow-hidden">
-          <div className="absolute inset-x-0 bottom-8 top-3 grid grid-rows-4">
-            {Array.from({ length: 5 }).map((_, index) => (
-              <div key={index} className="border-t border-[#1c2133]" />
-            ))}
-          </div>
-          <div
-            className="absolute inset-x-0 bottom-0 top-0 grid items-end gap-3 px-2 sm:gap-6 sm:px-8"
-            style={{ gridTemplateColumns: `repeat(${bars.length}, minmax(0, 1fr))` }}
-          >
-            {bars.map((value, index) => {
-              const height = Math.max(8, Math.min(96, value))
+        {known ? (
+          <div className="grid h-55 grid-cols-7 gap-2 sm:gap-5" aria-label="Présence par jour de la semaine">
+            {data.days.slice(0, 7).map((day, index) => {
+              const available = day.covered && !day.isFuture && data.totalEmployees > 0
+              const value = available ? Math.max(0, Math.min(100, day.value)) : 0
               return (
-                <div key={index} className="flex h-full flex-col justify-end gap-3">
-                  <div className="flex flex-1 items-end">
-                    <div
-                      className={cn(
-                        "w-full bg-[#f97316] transition-all duration-500",
-                        !hasLiveValues && "opacity-90"
-                      )}
-                      style={{ height: `${height}%` }}
-                    />
+                <div key={index} className="flex min-w-0 flex-col gap-2 text-center">
+                  <span className="text-xs text-[#e2e8f0]">{available ? `${value}%` : "—"}</span>
+                  <div className="flex flex-1 items-end border-b border-[#1c2133]">
+                    {available && <div className="w-full bg-[#f97316]" style={{ height: `${value}%` }} title={`${day.count} personne(s)`} />}
                   </div>
-                  <span className="text-center font-display text-[11px] font-bold text-[#4a5568]">
-                    {labels[index] ?? ""}
-                  </span>
+                  <span className="text-xs text-muted-foreground">{dayLabels[index]}</span>
                 </div>
               )
             })}
           </div>
-        </div>
-        {!hasLiveValues ? (
-          <p className="mt-2 font-mono text-[9px] uppercase tracking-[0.12em] text-[#f59e0b]">
-            Donnees reelles indisponibles · rendu de structure conserve
-          </p>
-        ) : null}
+        ) : (
+          <p className="py-16 text-center text-sm text-muted-foreground">Données de présence indisponibles ou effectif non renseigné.</p>
+        )}
+        {data.isPartial && <p className="mt-3 text-xs text-amber-400">Historique partiel. Les jours non couverts ne sont pas estimés.</p>}
       </div>
     </section>
   )
@@ -556,26 +440,26 @@ export function DashboardOverview({
         <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <KpiBlock
             label="Presents"
-            value={present}
-            note={expected > 0 ? `${present}/${expected} attendus` : "Source en attente"}
+            value={systemStatus === "connected" ? present : "—"}
+            note={systemStatus === "connected" && expected > 0 ? `${present}/${expected} attendus` : "Source en attente"}
             tone="green"
           />
           <KpiBlock
             label="Absents"
-            value={absent}
-            note={absent > 0 ? `${absent} a traiter` : "0 incident"}
+            value={systemStatus === "connected" ? absent : "—"}
+            note={systemStatus !== "connected" ? "Source en attente" : "Absences enregistrées"}
             tone="red"
           />
           <KpiBlock
             label="En retard"
-            value={late}
-            note={late > 0 ? `${late} detectes` : "0 vs hier"}
+            value={systemStatus === "connected" ? late : "—"}
+            note={systemStatus !== "connected" ? "Source en attente" : "Retards enregistrés"}
             tone="amber"
           />
           <KpiBlock
             label="Appareils actifs"
-            value={activeDevices}
-            note={totalDevices > 0 ? `${activeDevices}/${totalDevices} en ligne` : "Aucun appareil"}
+            value={systemStatus === "connected" ? activeDevices : "—"}
+            note={systemStatus !== "connected" ? "Source en attente" : totalDevices > 0 ? `${activeDevices}/${totalDevices} en ligne` : "Aucun appareil"}
             tone="blue"
           />
         </section>

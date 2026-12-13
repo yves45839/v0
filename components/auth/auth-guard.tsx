@@ -28,7 +28,7 @@ export function AuthGuard({ children }: AuthGuardProps) {
   const [sessionVersion, setSessionVersion] = useState(0)
 
   const publicPath = useMemo(() => isPublicPath(pathname), [pathname])
-  const authenticated = useMemo(() => hasAuthSession(), [sessionVersion])
+  const authenticated = useMemo(() => mounted && hasAuthSession(), [mounted, sessionVersion])
 
   useEffect(() => {
     setMounted(true)

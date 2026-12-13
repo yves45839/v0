@@ -1,19 +1,5 @@
-"use client"
-
-import { AppSidebar } from "@/components/dashboard/app-sidebar"
-import { Header } from "@/components/dashboard/header"
-import { TimesheetValidation } from "@/components/timesheet/timesheet-validation"
+import { redirect } from "next/navigation"
 
 export default function TimesheetPage() {
-  return (
-    <div className="app-shell">
-      <AppSidebar />
-      <div className="app-shell-content">
-        <Header />
-        <main className="app-page">
-          <TimesheetValidation />
-        </main>
-      </div>
-    </div>
-  )
+  redirect("/reports?focus=corrections")
 }

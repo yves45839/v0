@@ -542,6 +542,11 @@ export async function fetchDashboardData(locale: DashboardLocale = "fr"): Promis
   }
 
   const presenceWeek = computePresenceWeek(events, totalEmployees, reachedEventsLimit)
+  if (eventsResult.status !== "fulfilled" || employeesResult.status !== "fulfilled") {
+    presenceWeek.days = presenceWeek.days.map((day) => ({ ...day, covered: false }))
+    presenceWeek.isPartial = true
+    presenceWeek.averagePct = 0
+  }
   const upcomingLeaves = buildUpcomingLeaves(leaveRequests, employees, locale)
 
   return {
