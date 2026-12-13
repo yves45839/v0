@@ -1,0 +1,34 @@
+name: Secure Point staging frontend
+
+on:
+  push:
+    branches: [galon-staging]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: secure-point-frontend-staging
+  cancel-in-progress: true
+
+jobs:
+  nextjs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      CI: "true"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Compile production bundle
+        run: npm run build
+      - name: Check TypeScript independently
+        run: npx --no-install tsc --noEmit
