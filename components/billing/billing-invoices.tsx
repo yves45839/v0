@@ -73,12 +73,14 @@ function InvoiceDetailModal({ invoice, onClose, onRetry, onSupport }: InvoiceDet
   const sCfg = STATUS_CONFIG[invoice.status]
   const SIcon = sCfg.icon
 
+  const invoiceId = invoice.id
+
   function handleRetry() {
     setRetrying(true)
     setTimeout(() => {
       setRetrying(false)
       setRetried(true)
-      onRetry(invoice.id)
+      onRetry(invoiceId)
     }, 1600)
   }
 

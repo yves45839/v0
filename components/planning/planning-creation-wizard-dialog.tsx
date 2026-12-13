@@ -106,17 +106,17 @@ function resolveOffsetMinutes(timeZone: string, atDate: Date): number | null {
       hour12: false,
     })
     const zonePart = formatter.formatToParts(atDate).find((part) => part.type === "timeZoneName")?.value ?? "GMT"
-    const match = zonePart.match(/^GMT(?:(?<sign>[+-])(?<hours>\d{1,2})(?::(?<minutes>\d{2}))?)?$/)
+    const match = zonePart.match(/^GMT(?:([+-])(\d{1,2})(?::(\d{2}))?)?$/)
     if (!match) {
       return null
     }
-    if (!match.groups?.sign) {
+    if (!match[1]) {
       return 0
     }
-    const hours = Number.parseInt(match.groups.hours ?? "0", 10)
-    const minutes = Number.parseInt(match.groups.minutes ?? "0", 10)
+    const hours = Number.parseInt(match[2] ?? "0", 10)
+    const minutes = Number.parseInt(match[3] ?? "0", 10)
     const total = hours * 60 + minutes
-    return match.groups.sign === "-" ? -total : total
+    return match[1] === "-" ? -total : total
   } catch {
     return null
   }
@@ -134,7 +134,7 @@ function formatGmtOffset(minutes: number | null): string {
 }
 
 function buildTimezoneOptions(): TimezoneOption[] {
-  const supportedValuesOf = (Intl as Intl & { supportedValuesOf?: (key: string) => string[] }).supportedValuesOf
+  const supportedValuesOf = (Intl as typeof Intl & { supportedValuesOf?: (key: string) => string[] }).supportedValuesOf
   const zones =
     typeof supportedValuesOf === "function" ? supportedValuesOf("timeZone") : FALLBACK_TIMEZONES
 

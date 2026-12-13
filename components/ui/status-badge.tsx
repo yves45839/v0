@@ -18,7 +18,7 @@ const STATUS_CONFIG: Record<
   {
     variant: StatusChipProps["variant"]
     label: string
-    icon: React.ComponentType<{ className?: string }>
+    icon: NonNullable<StatusChipProps["icon"]>
   }
 > = {
   compliant: {
