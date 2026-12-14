@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useState } from "react"
 import { useSearchParams } from "next/navigation"
-import { DEMO_DEVICES_DATA } from "@/lib/mock-data/demo-devices"
 import { AppSidebar } from "@/components/dashboard/app-sidebar"
 import { Header } from "@/components/dashboard/header"
 import { Button } from "@/components/ui/button"
@@ -108,8 +107,8 @@ const getConfigHostCandidate = (rawIpAddress: string): string | null => {
 
 const normalizeStatus = (value: unknown): Device["status"] => {
   const status = String(value ?? "").toLowerCase()
-  if (status.includes("online") || status === "active") return "online"
-  if (status.includes("offline") || status === "inactive") return "offline"
+  if (status === "online") return "online"
+  if (status === "offline") return "offline"
   return "warning"
 }
 
@@ -146,32 +145,16 @@ const mapGatewayDevice = (item: GatewayDevice, index: number): Device => {
   }
 }
 
-const getDiagnosticsSnapshot = (device: Device) => {
-  if (device.status === "offline") {
-    return {
-      latency: "N/A",
-      packetLoss: "100%",
-      uptime: "0j",
-      message: "Terminal injoignable, verification reseau requise.",
-    }
-  }
-
-  if (device.status === "warning") {
-    return {
-      latency: `${45 + (device.todayEvents % 25)}ms`,
-      packetLoss: `${Math.min(18, 2 + (device.connectedUsers % 7))}%`,
-      uptime: `${Math.max(1, 3 + (device.todayEvents % 6))}j`,
-      message: "Connectivite instable detectee.",
-    }
-  }
-
-  return {
-    latency: `${8 + (device.todayEvents % 9)}ms`,
-    packetLoss: "0%",
-    uptime: `${10 + (device.connectedUsers % 20)}j`,
-    message: "Connectivite nominale.",
-  }
-}
+const getDiagnosticsSnapshot = (device: Device) => ({
+  latency: "Non mesurée",
+  packetLoss: "Non mesurée",
+  uptime: "Non mesuré",
+  message: device.status === "online"
+    ? "État en ligne confirmé par Hik Device Gateway. Les mesures réseau ne sont pas disponibles."
+    : device.status === "offline"
+      ? "Le serveur Hik Device Gateway signale le terminal hors ligne."
+      : "Connexion ISUP en attente ou état indisponible. Aucune mesure réseau n'est estimée.",
+})
 
 const getDeviceIcon = (type: Device["type"]) => {
   switch (type) {
@@ -289,8 +272,8 @@ export default function DevicesPage() {
   const [tenantCode, setTenantCode] = useState(() => getActiveTenantCode(DEFAULT_TENANT_CODE))
   const [tenants, setTenants] = useState<TenantOption[]>([])
   const [isLoadingTenants, setIsLoadingTenants] = useState(false)
-  const [serialNumber, setSerialNumber] = useState("SN-POSTMAN-0001")
-  const [ehomeKey, setEhomeKey] = useState("0123456789ABCDEF0123456789ABCDEF")
+  const [serialNumber, setSerialNumber] = useState("")
+  const [ehomeKey, setEhomeKey] = useState("")
   const [devicePassword, setDevicePassword] = useState("")
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [submitMessage, setSubmitMessage] = useState<string | null>(null)
@@ -326,19 +309,23 @@ export default function DevicesPage() {
       const normalizedBaseUrl = API_BASE_URL.replace(/\/$/, "")
       const accessToken = await getAccessToken(normalizedBaseUrl)
 
+      const normalizedTenantCode = targetTenantCode.trim()
+      if (!normalizedTenantCode) {
+        setDevices([])
+        setDevicesError("Sélectionne une entreprise avant de synchroniser les équipements.")
+        return []
+      }
+
       await fetch(`${normalizedBaseUrl}/api/hikgateway/sync-devices/`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${accessToken}`,
         },
-        body: JSON.stringify({ dispatch_core_devices: true }),
+        body: JSON.stringify({ tenant_code: normalizedTenantCode, dispatch_core_devices: true }),
       }).catch(() => null)
 
-      const normalizedTenantCode = targetTenantCode.trim()
-      const query = normalizedTenantCode
-        ? `?tenant=${encodeURIComponent(normalizedTenantCode)}&normalized=1&max_result=200`
-        : "?normalized=1&max_result=200"
+      const query = `?tenant=${encodeURIComponent(normalizedTenantCode)}&normalized=1&max_result=200`
 
       const response = await fetch(`${normalizedBaseUrl}/api/hikgateway/devices/${query}`, {
         headers: {
@@ -351,6 +338,9 @@ export default function DevicesPage() {
       }
 
       const data = await response.json()
+      if (data?.gateway_state === "unavailable" || (Array.isArray(data?.errors) && data.errors.length > 0)) {
+        setDevicesError("Hik Device Gateway inaccessible ou non configurée. Les appareils enregistrés restent visibles, mais leur connexion n'est pas confirmée.")
+      }
       const results = Array.isArray(data?.results) ? data.results : []
       const mappedDevices = results.map((item: GatewayDevice, index: number) => mapGatewayDevice(item, index))
 
@@ -406,11 +396,8 @@ export default function DevicesPage() {
       return normalizedDevices
     } catch (error) {
       setDevicesError(error instanceof Error ? error.message : "Impossible de charger les appareils.")
-      // Mode demonstration : charger les appareils fictifs
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const demoDevices = DEMO_DEVICES_DATA as any[]
-      setDevices(demoDevices)
-      return demoDevices
+      setDevices([])
+      return []
     } finally {
       setIsLoadingDevices(false)
     }
@@ -619,14 +606,15 @@ export default function DevicesPage() {
       }
 
       if (createResponse.status === 201) {
-        setSubmitMessage("Appareil ajoute avec succes via /api/devices/onboard/ (201).")
-        toast.success("Appareil ajouté avec succès")
+        setSubmitMessage("Appareil enregistré via ISUP 5.0. Vérifie sa connexion effective au serveur TPP.")
+        setEhomeKey("")
+        setDevicePassword("")
+        toast.success("Appareil enregistré — connexion à confirmer")
       } else if (createResponse.status === 200) {
         setSubmitMessage("Appareil deja onboarde sur ce tenant (200).")
         toast.info("Appareil déjà enregistré sur ce tenant")
       } else {
-        setSubmitMessage("Conflit: ce numero de serie est deja affecte a un autre tenant.")
-        toast.warning("Conflit de numéro de série")
+        throw new Error(responseData?.detail || "Appareil déjà enregistré sur la passerelle. Une validation administrative est nécessaire.")
       }
       await refreshDevices()
     } catch (error) {
@@ -693,7 +681,7 @@ export default function DevicesPage() {
         port: payload.port,
       }),
     })
-    if (![200, 201, 409].includes(response.status)) {
+    if (![200, 201].includes(response.status)) {
       const err = await response.json().catch(() => ({}))
       throw new Error(err?.detail ?? err?.message ?? `Erreur enregistrement (${response.status})`)
     }
@@ -1025,10 +1013,11 @@ export default function DevicesPage() {
                   variant="outline"
                   size="sm"
                   className="h-8 rounded-none border-[#1c2133] bg-[#1a1f2e] font-mono text-[10px] uppercase tracking-[0.12em] text-[#7a8599] hover:border-[#22c55e]/60 hover:bg-[#1a1f2e] hover:text-[#22c55e]"
-                  onClick={() => setAddByIpOpen(true)}
+                  disabled
+                  title="La découverte IP directe n’est pas disponible en mode cloud TPP."
                 >
                   <Wifi className="mr-2 h-4 w-4" />
-                  Ajouter par IP
+                  IP directe (indisponible)
                 </Button>
                 <Button
                   size="sm"
@@ -1403,7 +1392,7 @@ export default function DevicesPage() {
                   Ajouter un appareil
                 </DialogTitle>
                 <DialogDescription className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#7a8599]">
-                  Champs requis : tenant, SN, ehome_key, mot de passe.
+                  Connexion via Hik Device Gateway (TPP) : configure le terminal en ISUP 5.0 avec l’adresse et le port fournis par ton administrateur. Renseigne ici le même identifiant EhomeID et la même clé d’enregistrement.
                 </DialogDescription>
               </DialogHeader>
 
@@ -1438,26 +1427,28 @@ export default function DevicesPage() {
 
                 <div className="space-y-1.5">
                   <Label htmlFor="serial-number" className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#7a8599]">
-                    Numero de serie
+                    Identifiant ISUP / EhomeID
                   </Label>
                   <Input
                     id="serial-number"
                     value={serialNumber}
                     onChange={(e) => setSerialNumber(e.target.value)}
-                    placeholder="SN-POSTMAN-0001"
+                    placeholder="Identifiant configuré sur la pointeuse"
                     className="h-9 rounded-none border-[#1c2133] bg-[#1a1f2e] font-mono text-[#e2e8f0] placeholder:text-[#4a5568]"
                   />
                 </div>
 
                 <div className="space-y-1.5">
                   <Label htmlFor="ehome-key" className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#7a8599]">
-                    Cle eHome
+                    Clé ISUP / eHome
                   </Label>
                   <Input
                     id="ehome-key"
+                    type="password"
+                    autoComplete="off"
                     value={ehomeKey}
                     onChange={(e) => setEhomeKey(e.target.value)}
-                    placeholder="0123456789ABCDEF0123456789ABCDEF"
+                    placeholder="Clé spécifique au terminal"
                     className="h-9 rounded-none border-[#1c2133] bg-[#1a1f2e] font-mono text-xs text-[#e2e8f0] placeholder:text-[#4a5568]"
                   />
                 </div>

@@ -108,7 +108,7 @@ export function AddDeviceByIpDialog({
   const [deviceName, setDeviceName] = useState("")
   const [deviceType, setDeviceType] = useState("door_controller")
   const [tenantCode, setTenantCode] = useState(defaultTenantCode || tenants[0]?.code || "")
-  const [ehomeKey, setEhomeKey] = useState("0123456789ABCDEF0123456789ABCDEF")
+  const [ehomeKey, setEhomeKey] = useState("")
   const [registrationPassword, setRegistrationPassword] = useState("")
   const [isRegistering, setIsRegistering] = useState(false)
 
@@ -424,6 +424,8 @@ export function AddDeviceByIpDialog({
               <Label htmlFor="ehomeKey">{t.devices.ehomeKey}</Label>
               <Input
                 id="ehomeKey"
+                type="password"
+                autoComplete="off"
                 value={ehomeKey}
                 onChange={(e) => setEhomeKey(e.target.value)}
                 placeholder="32 caractères hex"
